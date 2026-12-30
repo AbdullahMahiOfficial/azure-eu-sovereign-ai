@@ -1,0 +1,51 @@
+﻿services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: sovereign-ollama
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: sovereign-qdrant
+    restart: unless-stopped
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: sovereign-webui
+    restart: unless-stopped
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - VECTOR_DB=qdrant
+      - QDRANT_URI=http://qdrant:6333
+      - ENABLE_SIGNUP=true
+      - DEFAULT_USER_ROLE=user
+    depends_on:
+      - ollama
+      - qdrant
+    volumes:
+      - webui_data:/app/backend/data
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: sovereign-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - open-webui
+
+volumes:
+  ollama_data:
+  qdrant_data:
+  webui_data:
+  caddy_data:
+  caddy_config:
